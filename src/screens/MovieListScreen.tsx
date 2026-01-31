@@ -12,6 +12,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import Ionicons from 'react-native-vector-icons/Ionicons';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Movie, RootStackParamList } from '../navigation/types';
@@ -41,6 +42,7 @@ export default function MovieListScreen() {
   const [loading, setLoading] = useState(false);
   const [page, setPage] = useState(1);
   const [isHydrated, setIsHydrated] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   // Load preferences on mount
   useEffect(() => {
@@ -80,6 +82,7 @@ export default function MovieListScreen() {
     if (!loadMore) {
       setMovies([]);
     }
+    setError(null);
 
     try {
       const pageToFetch = loadMore ? page + 1 : 1;
@@ -124,6 +127,7 @@ export default function MovieListScreen() {
       }
     } catch (error) {
       console.error('Error fetching movies:', error);
+      setError('Something went wrong. Please check your connection.');
     } finally {
       setLoading(false);
     }
@@ -301,16 +305,37 @@ export default function MovieListScreen() {
         </View>
       );
     }
+
+    if (error) {
+      return (
+        <View style={styles.emptyContainer}>
+          <Ionicons name="alert-circle-outline" size={48} color="#FF4D4D" />
+          <Text style={styles.errorText}>{error}</Text>
+          <TouchableOpacity
+            style={styles.retryButton}
+            onPress={() => fetchMovies(false)}
+          >
+            <Text style={styles.retryButtonText}>Retry</Text>
+          </TouchableOpacity>
+        </View>
+      );
+    }
+
     return (
       <View style={styles.emptyContainer}>
-        <Text style={styles.emptyText}>No record found</Text>
+        <Ionicons name="search-outline" size={48} color="#999" />
+        <Text style={styles.emptyText}>
+          {searchText
+            ? `No movies found for "${searchText}"`
+            : 'No movies available at the moment.'}
+        </Text>
       </View>
     );
   };
 
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="dark-content" />
+    <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+      <StatusBar barStyle="dark-content" backgroundColor="#fff" />
       <FlatList
         data={movies}
         renderItem={renderItem}
@@ -319,8 +344,6 @@ export default function MovieListScreen() {
         ListFooterComponent={movies.length > 0 ? renderFooter : null}
         ListEmptyComponent={renderEmpty}
         contentContainerStyle={styles.listContent}
-        // Ensure dropdowns can float if we used overflow visible, but simpler zIndex stack in header usually works
-        // if headers are not native sticky headers.
         removeClippedSubviews={false}
       />
     </SafeAreaView>
@@ -330,11 +353,11 @@ export default function MovieListScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F5F5F5',
+    backgroundColor: '#fff',
   },
   listContent: {
     padding: 16,
-    paddingTop: 8,
+    paddingTop: 0,
     flexGrow: 1,
   },
   emptyContainer: {
@@ -343,14 +366,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginTop: 32,
   },
-  emptyText: {
-    fontSize: 18,
-    color: '#666',
-    fontWeight: '500',
-  },
   headerContainer: {
-    marginBottom: 16,
-    zIndex: 10, // Ensure header is above list content for dropdowns
+    paddingVertical: 12,
+    backgroundColor: '#fff',
+    zIndex: 10,
   },
   logoContainer: {
     alignItems: 'center',
@@ -372,6 +391,7 @@ const styles = StyleSheet.create({
   dropdownContainer: {
     marginBottom: 12,
     zIndex: 10,
+    width: '100%',
   },
   dropdownButton: {
     flexDirection: 'row',
@@ -442,6 +462,7 @@ const styles = StyleSheet.create({
     shadowRadius: 2,
     elevation: 2,
     fontFamily: 'Source Sans Pro',
+    width: '100%',
   },
   searchButton: {
     borderRadius: 20,
@@ -449,6 +470,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 8,
     backgroundColor: '#01B4E4',
+    width: '100%',
   },
   searchButtonText: {
     fontSize: 16,
@@ -460,6 +482,30 @@ const styles = StyleSheet.create({
     fontSize: 18,
     color: '#666',
     fontWeight: '500',
+    fontFamily: 'Source Sans Pro',
+  },
+  loaderContainer: {
+    paddingVertical: 20,
+    alignItems: 'center',
+  },
+  errorText: {
+    fontSize: 16,
+    color: '#FF4D4D',
+    textAlign: 'center',
+    marginTop: 12,
+    marginBottom: 20,
+    fontFamily: 'Source Sans Pro',
+  },
+  retryButton: {
+    backgroundColor: '#01B4E4',
+    paddingHorizontal: 24,
+    paddingVertical: 10,
+    borderRadius: 20,
+  },
+  retryButtonText: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: '600',
     fontFamily: 'Source Sans Pro',
   },
   // Footer

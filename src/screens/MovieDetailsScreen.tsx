@@ -7,6 +7,7 @@ import {
   ScrollView,
   ActivityIndicator,
   TouchableOpacity,
+  StatusBar,
 } from 'react-native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -45,6 +46,8 @@ export default function MovieDetailsScreen() {
   const [recommendations, setRecommendations] = useState<Movie[]>([]);
   const [loading, setLoading] = useState(true);
   const [inWatchlist, setInWatchlist] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [retryTrigger, setRetryTrigger] = useState(0);
 
   useEffect(() => {
     const checkWatchlistStatus = async () => {
@@ -68,6 +71,8 @@ export default function MovieDetailsScreen() {
 
   useEffect(() => {
     const fetchDetails = async () => {
+      setLoading(true);
+      setError(null);
       try {
         const [movieData, creditsData, recommendationsData] = await Promise.all(
           [
@@ -80,23 +85,59 @@ export default function MovieDetailsScreen() {
         setCast(creditsData.cast || []);
         setCrew(creditsData.crew || []);
         setRecommendations(recommendationsData || []);
-      } catch (error) {
-        console.error('Error fetching details:', error);
+      } catch (err) {
+        console.error('Error fetching details:', err);
+        setError('Failed to load movie details.');
       } finally {
         setLoading(false);
       }
     };
 
     fetchDetails();
-  }, [movie.id]);
+  }, [movie.id, retryTrigger]);
 
   const displayMovie = details || movie;
 
   if (loading) {
     return (
-      <View style={[styles.container, styles.center]}>
-        <ActivityIndicator size="large" color="#01B4E4" />
-      </View>
+      <SafeAreaView style={styles.safeArea}>
+        <StatusBar barStyle="dark-content" backgroundColor="#fff" />
+        <View style={styles.headerContainer}>
+          <View style={styles.logoContainer}>
+            <View style={styles.logoBox}>
+              <Text style={styles.logoText}>THE MOVIE DB</Text>
+            </View>
+          </View>
+        </View>
+        <View style={[styles.container, styles.center]}>
+          <ActivityIndicator size="large" color="#01B4E4" />
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  if (error) {
+    return (
+      <SafeAreaView style={styles.safeArea}>
+        <StatusBar barStyle="dark-content" backgroundColor="#fff" />
+        <View style={styles.headerContainer}>
+          <View style={styles.logoContainer}>
+            <View style={styles.logoBox}>
+              <Text style={styles.logoText}>THE MOVIE DB</Text>
+            </View>
+          </View>
+        </View>
+        <View style={[styles.container, styles.center, { padding: 40 }]}>
+          <Ionicons name="alert-circle-outline" size={60} color="#FF4D4D" />
+          <Text style={styles.errorText}>{error}</Text>
+          <TouchableOpacity
+            style={styles.retryButton}
+            onPress={() => setRetryTrigger(prev => prev + 1)}
+          >
+            <Text style={styles.retryButtonText}>Retry</Text>
+          </TouchableOpacity>
+        </View>
+      </SafeAreaView>
     );
   }
 
@@ -126,7 +167,8 @@ export default function MovieDetailsScreen() {
     : 0;
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
+      <StatusBar barStyle="dark-content" backgroundColor="#fff" />
       <View style={styles.headerContainer}>
         <View style={styles.logoContainer}>
           <View style={styles.logoBox}>
@@ -144,7 +186,7 @@ export default function MovieDetailsScreen() {
               onPress={() => navigation.goBack()}
               style={styles.backButton}
             >
-              <Text style={styles.backButtonText}>{'<'}</Text>
+              <Ionicons name="chevron-back" size={24} color="#fff" />
             </TouchableOpacity>
             <Text style={styles.navTitle} numberOfLines={1}>
               {displayMovie.title}{' '}
@@ -349,7 +391,7 @@ const styles = StyleSheet.create({
   },
   headerContainer: {
     alignItems: 'center',
-    paddingVertical: 10,
+    paddingVertical: 12,
     backgroundColor: '#fff',
     borderBottomWidth: 1,
     borderBottomColor: '#eee',
@@ -669,5 +711,25 @@ const styles = StyleSheet.create({
   },
   container: {
     flex: 1,
+  },
+  errorText: {
+    fontSize: 18,
+    color: '#FF4D4D',
+    textAlign: 'center',
+    marginTop: 16,
+    marginBottom: 24,
+    fontFamily: 'Source Sans Pro',
+  },
+  retryButton: {
+    backgroundColor: '#01B4E4',
+    paddingHorizontal: 30,
+    paddingVertical: 12,
+    borderRadius: 25,
+  },
+  retryButtonText: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: 'bold',
+    fontFamily: 'Source Sans Pro',
   },
 });

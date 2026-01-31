@@ -5,7 +5,8 @@ import {
   StyleSheet,
   FlatList,
   TouchableOpacity,
-  SafeAreaView,
+  StatusBar,
+  ActivityIndicator,
 } from 'react-native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
@@ -15,6 +16,7 @@ import { getWatchlist, removeFromWatchlist } from '../services/watchlist';
 import { MovieCard } from '../components/MovieCard';
 import { Dropdown } from 'react-native-element-dropdown';
 import { getUser, UserProfile } from '../services/user';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 type WatchlistNavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
@@ -32,6 +34,7 @@ export default function WatchlistScreen() {
   const [watchlist, setWatchlist] = useState<Movie[]>([]);
   const [loading, setLoading] = useState(true);
   const [user, setUser] = useState<UserProfile | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   // Sort & Filter State
   const [sortBy, setSortBy] = useState<SortOption>('Alphabetical');
@@ -40,10 +43,17 @@ export default function WatchlistScreen() {
 
   const loadData = useCallback(async () => {
     setLoading(true);
-    const [list, userData] = await Promise.all([getWatchlist(), getUser()]);
-    setWatchlist(processList(list, sortBy, sortOrder));
-    setUser(userData);
-    setLoading(false);
+    setError(null);
+    try {
+      const [list, userData] = await Promise.all([getWatchlist(), getUser()]);
+      setWatchlist(processList(list, sortBy, sortOrder));
+      setUser(userData);
+    } catch (err) {
+      console.error('Error loading watchlist:', err);
+      setError('Could not load your watchlist.');
+    } finally {
+      setLoading(false);
+    }
   }, [sortBy, sortOrder]);
 
   useFocusEffect(
@@ -111,7 +121,8 @@ export default function WatchlistScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+      <StatusBar barStyle="dark-content" backgroundColor="#fff" />
       {/* Header Logo */}
       <View style={styles.headerContainer}>
         <View style={styles.logoBox}>
@@ -190,11 +201,41 @@ export default function WatchlistScreen() {
             keyExtractor={item => item.id}
             contentContainerStyle={styles.listContent}
             showsVerticalScrollIndicator={false}
-            ListEmptyComponent={
-              <Text style={styles.emptyText}>
-                No movies in your watchlist yet.
-              </Text>
-            }
+            ListEmptyComponent={() => {
+              if (loading) {
+                return (
+                  <View style={styles.emptyContainer}>
+                    <ActivityIndicator size="large" color="#01B4E4" />
+                  </View>
+                );
+              }
+              if (error) {
+                return (
+                  <View style={styles.emptyContainer}>
+                    <Ionicons
+                      name="alert-circle-outline"
+                      size={48}
+                      color="#FF4D4D"
+                    />
+                    <Text style={styles.errorText}>{error}</Text>
+                    <TouchableOpacity
+                      style={styles.retryButton}
+                      onPress={loadData}
+                    >
+                      <Text style={styles.retryButtonText}>Retry</Text>
+                    </TouchableOpacity>
+                  </View>
+                );
+              }
+              return (
+                <View style={styles.emptyContainer}>
+                  <Ionicons name="bookmark-outline" size={48} color="#999" />
+                  <Text style={styles.emptyText}>
+                    No movies in your watchlist yet.
+                  </Text>
+                </View>
+              );
+            }}
           />
         </View>
       </View>
@@ -209,19 +250,19 @@ const styles = StyleSheet.create({
   },
   headerContainer: {
     alignItems: 'center',
-    paddingVertical: 10,
+    paddingVertical: 12,
     backgroundColor: '#fff',
   },
   logoBox: {
     paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingVertical: 5,
     borderRadius: 8,
     backgroundColor: '#01B4E4', // TMDB Blue
   },
   logoText: {
     color: '#fff',
     fontWeight: '900',
-    fontSize: 14,
+    fontSize: 16,
     fontFamily: 'Source Sans Pro',
   },
   content: {
@@ -346,10 +387,35 @@ const styles = StyleSheet.create({
     paddingBottom: 20,
   },
   emptyText: {
-    textAlign: 'center',
     fontSize: 16,
-    color: '#999',
-    marginTop: 40,
+    color: '#666',
+    textAlign: 'center',
+    marginTop: 12,
+    fontFamily: 'Source Sans Pro',
+  },
+  emptyContainer: {
+    padding: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  errorText: {
+    fontSize: 14,
+    color: '#FF4D4D',
+    textAlign: 'center',
+    marginTop: 12,
+    marginBottom: 20,
+    fontFamily: 'Source Sans Pro',
+  },
+  retryButton: {
+    backgroundColor: '#01B4E4',
+    paddingHorizontal: 20,
+    paddingVertical: 8,
+    borderRadius: 20,
+  },
+  retryButtonText: {
+    color: '#fff',
+    fontSize: 14,
+    fontWeight: '600',
     fontFamily: 'Source Sans Pro',
   },
 });
